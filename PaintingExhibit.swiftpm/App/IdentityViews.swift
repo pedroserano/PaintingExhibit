@@ -69,6 +69,10 @@ struct DetailsPanel: View {
     @State private var error: String?
     @State private var lookupName = ""
     @State private var lookupNote: String?
+    /// The details as last loaded, so typing isn't undone when a search elsewhere changes the painting.
+    @State private var loaded = ["", "", "", ""]
+    @State private var savedNote = false
+    private var editing: Bool { [title, artist, year, museum] != loaded }
 
     private var painting: Painting? { library.paintings.first { $0.id == paintingID } }
     /// What's known, from whichever photo of this painting knows most.
@@ -78,22 +82,22 @@ struct DetailsPanel: View {
     var body: some View {
         Form {
             statusSection
+            detailsSection
             SamePaintingSection(paintingID: paintingID)
-            if let painting { LookUpSection(painting: painting).id(painting.id) }
             nameSection
             if let identity, !identity.candidates.isEmpty { candidatesSection(identity) }
-            detailsSection
             if let identity, !identity.pages.isEmpty || !identity.clues.isEmpty { webSection(identity) }
         }
         .formStyle(.grouped)
-        .onAppear(perform: loadFields)
+        .onAppear { loadFields(force: true) }
         .onChange(of: paintingID) {
             error = nil
             lookupName = ""
             lookupNote = nil
-            loadFields()
+            savedNote = false
+            loadFields(force: true)
         }
-        .onChange(of: identity) { loadFields() }
+        .onChange(of: identity) { loadFields(force: false) }
     }
 
     private var searchButton: some View {
@@ -109,11 +113,22 @@ struct DetailsPanel: View {
         .disabled(searching)
     }
 
-    private func loadFields() {
-        title = identity?.title ?? ""
-        artist = identity?.artist ?? ""
-        year = identity?.year ?? ""
-        museum = identity?.museum ?? ""
+    /// Fills the fields from what's known, unless you're in the middle of typing (or `force`).
+    private func loadFields(force: Bool = false) {
+        guard force || !editing else { return }
+        let known = identity?.isIdentified == true || identity?.status == .confirmed
+        let values = known ? [identity?.title ?? "", identity?.artist ?? "", identity?.year ?? "", identity?.museum ?? ""]
+                           : ["", "", "", ""]
+        (title, artist, year, museum) = (values[0], values[1], values[2], values[3])
+        loaded = values
+    }
+
+    private func saveDetails() {
+        guard editing else { return }
+        library.setDetails(title: title, artist: artist, year: year, museum: museum, for: paintingID)
+        loaded = [title, artist, year, museum]
+        savedNote = true
+        loadFields(force: true)
     }
 
     // MARK: Sections
@@ -134,7 +149,7 @@ struct DetailsPanel: View {
                         Button("That's Right") { library.acceptMatch(for: paintingID) }
                         Button("Not This Painting", role: .destructive) {
                             library.rejectMatch(for: paintingID)
-                            loadFields()
+                            loadFields(force: true)
                         }
                     }
                     .buttonStyle(.bordered)
@@ -143,7 +158,7 @@ struct DetailsPanel: View {
                     Link("About this work", destination: url)
                 }
             } else {
-                Text("Not searched for yet. Search looks for a caption label and in the museum where you took the photo, or you can type the details below.")
+                Text("Not searched for yet. Search looks for a caption label and in the museum where you took the photo, or type the details below.")
                     .font(.callout)
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.orange) }
@@ -190,7 +205,7 @@ struct DetailsPanel: View {
                     } else {
                         Button("This One") {
                             library.confirm(c, for: paintingID)
-                            loadFields()
+                            loadFields(force: true)
                         }
                         .buttonStyle(.bordered)
                     }
@@ -199,7 +214,7 @@ struct DetailsPanel: View {
         }
     }
 
-    /// Finding the work by a name: what Apple's Look Up shows, a label, anything.
+    /// Finding the work by a name: from a label, a web search, anything.
     private var nameSection: some View {
         Section {
             HStack {
@@ -212,7 +227,7 @@ struct DetailsPanel: View {
         } header: {
             Text("Find by name")
         } footer: {
-            Text("Type or paste the name Apple's Look Up (above) shows, or from a label. The app finds the work and checks its image against your photo.")
+            Text("Type or paste a name, from a label or a web search. The app looks the work up and fills in its details.")
         }
     }
 
@@ -221,10 +236,18 @@ struct DetailsPanel: View {
         lookupNote = nil
         Task {
             let matched = await library.find(named: name, for: paintingID)
-            loadFields()
-            lookupNote = matched ? nil
-                : (identity?.candidates.isEmpty ?? true) ? "No work by that name was found." : "No image matched for certain: if one of the candidates is it, choose This One."
-            if matched { lookupName = "" }
+            if matched {
+                loadFields(force: true)
+                lookupName = ""
+                lookupNote = nil
+            } else if let best = identity?.candidates.first {
+                // Probably the work you named: put it in the details to check and save.
+                (title, artist, year, museum) = (best.title, best.artist ?? "", best.year ?? "", best.museum ?? "")
+                lookupNote = "Filled in the details above from \(best.title). Check them and press Save Details."
+            } else {
+                (title, artist, year, museum) = (name, "", "", "")
+                lookupNote = "No work by that name was found, so the name is in the details above: add what you know and press Save Details."
+            }
         }
     }
 
@@ -237,19 +260,24 @@ struct DetailsPanel: View {
 
     private var detailsSection: some View {
         Section {
-            TextField("Title", text: $title)
-            TextField("Artist", text: $artist)
-            TextField("Year", text: $year)
-            TextField("Museum", text: $museum)
-            Button("Save Details") {
-                library.setDetails(title: title, artist: artist, year: year, museum: museum, for: paintingID)
+            TextField("Title", text: $title, prompt: Text("The painting's name")).onSubmit(saveDetails)
+            TextField("Artist", text: $artist, prompt: Text("Who painted it")).onSubmit(saveDetails)
+            TextField("Year", text: $year, prompt: Text("When")).onSubmit(saveDetails)
+            TextField("Museum", text: $museum, prompt: Text("Where it hangs")).onSubmit(saveDetails)
+            HStack {
+                Button("Save Details", action: saveDetails)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!editing)
+                if editing {
+                    Button("Cancel") { loadFields(force: true) }
+                } else if savedNote {
+                    Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                }
             }
-            .disabled(title == (identity?.title ?? "") && artist == (identity?.artist ?? "")
-                      && year == (identity?.year ?? "") && museum == (identity?.museum ?? ""))
         } header: {
             Text("Details")
         } footer: {
-            Text("Details you save are kept: a later search never replaces them. Clear the title to mark the painting unidentified.")
+            Text("Type what you know and press Return or Save Details. What you save is kept: a later search never replaces it. Clear the title to mark the painting unidentified.")
         }
     }
 

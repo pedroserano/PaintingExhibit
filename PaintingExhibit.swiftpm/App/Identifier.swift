@@ -240,7 +240,7 @@ enum Identifier {
         return result
     }
 
-    /// Looks up a work by a name you give (from Apple's Look Up, a label, anywhere): Wikidata's works by that
+    /// Looks up a work by a name you give (from a label, a web search, anywhere): Wikidata's works by that
     /// name, each compared with the photo.
     static func fromName(_ name: String, photo crop: CGImage) async -> Identification {
         var works: [Candidate] = []

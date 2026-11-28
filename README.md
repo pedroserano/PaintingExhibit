@@ -62,8 +62,8 @@ Your paintings and frame choices are kept.
   the automatic cropping.
 - **White Balance** works the same way: warmth and tint sliders, an eyedropper to click something that should
   be white or grey, and **Auto**, which balances the painting from its own near-neutral colours.
-- **Details** (⌘I) opens a side panel beside the painting: which painting it is, Apple's Look Up, the other
-  photos of the same painting, and fields to type the details. Right-click (or long-press) a painting for
+- **Details** (⌘I) opens a side panel beside the painting: which painting it is, fields to type its title,
+  artist, year and museum (press Return to save), and the other photos of the same painting. Right-click (or long-press) a painting for
   **Show in Photos**.
 - **Photos of the same painting:** when you took several photos of one painting, the gallery and exhibit show
   the best one (the closest, or one you edited or chose), with a badge saying how many there are. The others are
@@ -93,12 +93,15 @@ Museum data is kept in the shared folder when you choose one, so each museum is 
 - **Identified:** the work's image matches your photo.
 - **Possible match:** worth a look; **To Review** in the gallery shows only these. Open one and show **Details**
   to confirm it, choose another candidate, or type the details yourself.
-- **Unidentified:** nothing fits. In **Details**, Apple's **Look Up** often names it: type or paste that name
-  into **Find by name**, and the app finds the work and checks its image against your photo.
+- **Unidentified:** nothing fits. In **Details**, type the title, artist, year and museum yourself, or type a
+  name (from a label or a web search) into **Find by name**: the app looks the work up and fills in the details for
+  you to check and save.
 
 **Write details to Photos** (Mac only, in Settings, off by default) gives each identified painting's photos a
 title, caption (artist, year, museum) and keywords (artist, museum) in Photos, and iCloud Photos carries them to
-your other devices. Only paintings you confirmed are written (an automatic match can be wrong); a title or caption
+your other devices. It also works the other way: a title (and caption, such as "Claude Monet, 1897. Art Institute of
+Chicago") you type in Photos becomes the painting's confirmed details, so it is sorted into the galleries by artist
+and museum on all your devices. Only paintings you confirmed are written (an automatic match can be wrong); a title or caption
 you wrote yourself is never replaced, and your own keywords are kept. (iPhone and iPad apps can't change these.)
 
 Details you confirm or type are kept: a later search never replaces them. Your photos stay on the device for the

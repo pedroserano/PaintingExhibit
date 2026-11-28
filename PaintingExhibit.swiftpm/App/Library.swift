@@ -176,7 +176,7 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
         if let data = try? Data(contentsOf: detailsURL),
            let saved = try? JSONDecoder().decode([String: PhotoDetails].self, from: data) { detailsWritten = saved }
         super.init()
-        if writeDetailsToPhotos { scheduleDetailsToPhotos(after: 10) }
+        if writeDetailsToPhotos { scheduleReadFromPhotos(after: 8) }
 
         #if os(iOS)
         // Version 0.1 kept full copies in the app's own Documents folder and cache; the new cache replaces them.
@@ -235,6 +235,7 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
                 redrawLater(id)
             }
         }
+        scheduleReadFromPhotos()
         // Wait a moment so a batch of additions is handled in one go.
         pendingCheck?.cancel()
         pendingCheck = Task {
@@ -497,13 +498,16 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     @Published var writeDetailsToPhotos: Bool {
         didSet {
             UserDefaults.standard.set(writeDetailsToPhotos, forKey: "writeDetailsToPhotos")
-            if writeDetailsToPhotos && !oldValue { scheduleDetailsToPhotos(after: 0) }
+            if writeDetailsToPhotos && !oldValue { scheduleReadFromPhotos(after: 0) }
         }
     }
     /// What this app last wrote to each photo in Photos, so it changes only its own details.
     var detailsWritten: [String: PhotoDetails] = [:]
     var detailsURL: URL
     var detailsTask: Task<Void, Never>?
+    var readTask: Task<Void, Never>?
+    var writingDetails = false
+    var writeDetailsAgain = false
     @Published var detailsDone = 0
     @Published var detailsTotal = 0
     /// For each photo in a group of photos of one painting: the group, the photo shown first.
@@ -652,8 +656,15 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
             case .unidentified: return (3, 1)
             }
         }
-        let all = group.compactMap { g in paintings.first { $0.id == g }?.identification }
-        return all.min { rank($0) < rank($1) } ?? own
+        let all = group.compactMap { g in paintings.first { $0.id == g } }.compactMap { p in
+            p.identification.map { (identity: $0, at: p.identifiedAt ?? $0.searchedAt ?? .distantPast) }
+        }
+        // Between two confirmations, the newer one: it's what you decided last.
+        return all.min { a, b in
+            let ra = rank(a.identity), rb = rank(b.identity)
+            if ra.0 == 0 && rb.0 == 0 { return a.at > b.at }
+            return ra < rb
+        }?.identity ?? own
     }
 
     /// Shows this photo for its painting, instead of the one chosen automatically.
@@ -921,7 +932,9 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
         found.museums = museums.map(\.name)
         found.searchVersion = Self.searchVersion
         guard let i = paintings.firstIndex(where: { $0.id == id }) else { return }
-        if var kept = paintings[i].identification, kept.status == .confirmed {
+        let confirmedHere = paintings[i].identification?.status == .confirmed ? paintings[i].identification : nil
+        let confirmedInGroup = groups[id] != nil && identity(of: id)?.status == .confirmed ? identity(of: id) : nil
+        if var kept = confirmedHere ?? confirmedInGroup {
             kept.candidates = found.candidates
             kept.pages = found.pages
             kept.clues = found.clues
