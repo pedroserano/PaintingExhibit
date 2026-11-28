@@ -1085,6 +1085,8 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     private func shareIdentity(from id: String) {
         guard let group = groups[id], let source = paintings.first(where: { $0.id == id })?.identification else { return }
         let now = Date()
+        // Your decision is the newest word on the painting, here and in the shared folder.
+        if let s = paintings.firstIndex(where: { $0.id == id }) { paintings[s].identifiedAt = now }
         for member in group where member != id {
             guard let i = paintings.firstIndex(where: { $0.id == member }) else { continue }
             var copy = source
@@ -1127,6 +1129,7 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
         (identity.title, identity.artist, identity.year, identity.museum) = typed
         identity.status = typed.0 == nil ? .unidentified : .confirmed
         paintings[i].identification = identity
+        paintings[i].identifiedAt = Date()
         save()
         shareIdentity(from: id)
         identified(id)
@@ -1136,6 +1139,7 @@ final class Library: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     func acceptMatch(for id: String) {
         guard let i = paintings.firstIndex(where: { $0.id == id }), paintings[i].identification?.title != nil else { return }
         paintings[i].identification?.status = .confirmed
+        paintings[i].identifiedAt = Date()
         save()
         shareIdentity(from: id)
         identified(id)
