@@ -26,6 +26,9 @@ struct ContentView: View {
             }
         }
         .task { await library.requestAccess() }
+        #if os(macOS)
+        .background(NoTitleSeparator())
+        #endif
     }
 }
 
@@ -1168,3 +1171,19 @@ enum ImageLoader {
         }.value
     }
 }
+
+
+#if os(macOS)
+/// Removes the separator line macOS draws under the title bar, which showed up across the title.
+struct NoTitleSeparator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { Self.apply(view.window) }
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { Self.apply(view.window) }
+    private static func apply(_ window: NSWindow?) {
+        window?.titlebarSeparatorStyle = .none
+    }
+}
+#endif
